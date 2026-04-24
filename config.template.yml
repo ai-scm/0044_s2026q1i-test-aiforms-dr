@@ -1,0 +1,6 @@
+# Configuración mínima de Docassemble para prueba local
+admin user: admin@admin.com
+admin password: admin123
+secret key: clave-super-secreta-para-prueba-local-12345
+url root: http://localhost:8080
+cross site domains: localhost

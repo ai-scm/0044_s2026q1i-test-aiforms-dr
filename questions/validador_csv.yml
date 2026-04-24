@@ -1,0 +1,199 @@
+---
+
+metadata:
+  title: Validador test csv
+  short title: Validador CSV
+  description: Validación avanzada de archivos CSV con generación de informes PDF
+  authors:
+    - name: diegoPrueba
+  require login: False  
+
+# Importar módulo
+modules:
+  - .validator
+
+# Configuración para DOCX template
+features:
+  pdf:
+    format: pdf
+    method: html
+  attachment:
+        default: file
+
+initial: True
+code: |
+  validation_complete = False
+  validation_results = None
+  numero_referencia = generar_numero_referencia()
+  usuario_nombre = user_info().get('name', 'Usuario Anónimo')
+  fecha_generacion = today().strftime("%d/%m/%Y %H:%M:%S")
+
+---
+question: |
+   Subir Archivo CSV para Validar
+subquestion: |
+  ### Reglas de Validación
+  El archivo CSV debe tener las siguientes columnas:
+  
+  | Columna | Tipo | Regla |
+  |---------|------|-------|
+  | **id** | Número | 1-9999, obligatorio |
+  | **nombre** | Texto | Mínimo 3 caracteres, solo letras |
+  | **valor** | Número | Positivo, obligatorio |
+  | **fecha** | Fecha | Formato YYYY-MM-DD, no futura |
+  
+fields:
+  - Selecciona tu archivo CSV: csv_file
+    datatype: file
+    accept: ".csv"
+    hint: "Solo archivos .csv"
+  - Nombre descriptivo: nombre_archivo
+    default: "mi_archivo"
+    hint: "Ej: datos_enero_2026"
+
+help: |
+  ### ¿Cómo crear un CSV válido?
+  1. Usa Excel y guarda como "CSV UTF-8"
+  2. La primera fila deben ser los encabezados exactos
+  3. No uses comas dentro de los campos
+  4. Revisa que las fechas estén en formato YYYY-MM-DD
+
+---
+
+event: process_csv
+code: |
+  if csv_file and not validation_complete:
+      validation_results = process_csv(csv_file, nombre_archivo)
+      validation_complete = True
+      log(f"Validación completada: {validation_results['total_filas']} filas")
+
+
+---
+question: |
+   Resultados de Validación
+subquestion: |
+  % if validation_results:
+  
+  ## Resumen
+  
+  | Métrica | Valor |
+  |---------|-------|
+  | **Archivo** | ${ nombre_archivo }.csv |
+  | **Total filas** | ${ validation_results['total_filas'] } |
+  | **Válidas** | ${ validation_results['filas_validas'] } |
+  | **Inválidas** | ${ validation_results['filas_invalidas'] } |
+  | **Tasa de éxito** | ${ calcular_tasa_exito(validation_results) }% |
+  | **Estado** | **${ obtener_estado_general(validation_results) }** |
+  
+  % if validation_results['filas_invalidas'] > 0:
+  
+  ### Errores encontrados (${ validation_results['total_errores'] } total)
+  
+  | Fila | Campo | Error | Valor recibido |
+  |------|-------|-------|----------------|
+  % for error in validation_results['errores_detalle'][:10]:
+  | ${ error['fila'] } | ${ error['campo'] } | ${ error['mensaje'] } | ${ error['valor'] } |
+  % endfor
+  
+  % if validation_results['total_errores'] > 10:
+  | ... | ... | +${ validation_results['total_errores'] - 10 } errores más | ... |
+  % endif
+  
+  % else:
+  
+  ###  ¡El archivo es completamente válido!
+  
+  % endif
+  
+  % endif
+
+fields:
+  - Ver análisis detallado por fila: mostrar_detalle
+    datatype: yesno
+    default: False
+
+buttons:
+  - Continuar:
+      url: next
+
+---
+question: |
+   Descargar Informe PDF
+subquestion: |
+  % if validation_results:
+  
+  Tu informe ha sido generado exitosamente.
+  
+  ---
+  
+  ###  Informe de Validación
+  
+  Haz clic en el botón de abajo para descargar tu informe en formato PDF.
+  
+  ${ mi_informe[-1].as_pdf(key='final').show }
+  
+  ---
+  
+  ###  Resumen del Informe
+  
+  - **Número de referencia:** ${ numero_referencia }
+  - **Fecha de generación:** ${ fecha_generacion }
+  - **Archivo analizado:** ${ nombre_archivo }.csv
+  - **Estado general:** ${ obtener_estado_general(validation_results) }
+  
+  % endif
+
+attachment:
+  variable name: mi_informe[i]
+  docx template file: informe_template.docx
+  fields:
+    - "numero_referencia": ${ numero_referencia }
+    - "fecha_generacion": ${ fecha_generacion }
+    - "usuario_nombre": ${ usuario_nombre }
+    - "nombre_archivo": ${ nombre_archivo }
+    - "total_filas": ${ validation_results['total_filas'] }
+    - "filas_validas": ${ validation_results['filas_validas'] }
+    - "filas_invalidas": ${ validation_results['filas_invalidas'] }
+    - "tasa_exito": ${ calcular_tasa_exito(validation_results) }
+    - "estado_general": ${ obtener_estado_general(validation_results) }
+    - "total_errores": ${ validation_results['total_errores'] }
+    - "errores_detalle": ${ validation_results['errores_detalle'] }
+    - "analisis_filas": ${ validation_results['analisis_filas'] }
+
+buttons:
+  - Finalizar: finalizar
+  - Validar otro archivo: restart
+
+---
+event: finalizar
+question: |
+   Proceso Completado
+subquestion: |
+  ### Gracias por usar el Validador de CSV
+  
+  **Resumen final:**
+  - Documento: ${ nombre_archivo }.csv
+  - Informe PDF generado: Sí
+  - Referencia: ${ numero_referencia }
+  
+  El PDF ha sido generado usando la plantilla DOCX que creaste.
+
+buttons:
+  - Validar otro archivo: restart
+  - Salir: exit
+
+---
+
+mandatory: True
+code: |
+  csv_file
+  nombre_archivo
+  process_csv
+  
+  if mostrar_detalle:
+      detalle_filas
+  else:
+      None
+  
+  mi_informe
+  finalizar

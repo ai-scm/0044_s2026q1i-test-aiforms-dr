@@ -1,0 +1,88 @@
+<!-- Esto es solo para mostrar la estructura, hazlo en Word real -->
+
+INFORME DE VALIDACIÓN DE ARCHIVOS CSV
+======================================
+
+Número de Referencia: {{ numero_referencia }}
+Fecha de Generación: {{ fecha_generacion }}
+Usuario: {{ usuario_nombre }}
+
+-------------------------------------------------------------------------------
+
+RESUMEN DE VALIDACIÓN
+-------------------------------------------------------------------------------
+
+┌─────────────────────────────────────────────────────────────────┐
+│  TOTAL FILAS PROCESADAS:           {{ total_filas }}            │
+│  FILAS VÁLIDAS:                    {{ filas_validas }}           │
+│  FILAS INVÁLIDAS:                  {{ filas_invalidas }}         │
+│  TASA DE ÉXITO:                    {{ tasa_exito }}%             │
+│  ESTADO GENERAL:                   {{ estado_general }}          │
+└─────────────────────────────────────────────────────────────────┘
+
+{% if estado_general == "APROBADO" %}
+✅ El archivo cumple con todos los criterios de validación.
+{% else %}
+⚠️ Se requiere corregir los errores marcados antes de continuar.
+{% endif %}
+
+-------------------------------------------------------------------------------
+
+DETALLE DE ERRORES ENCONTRADOS
+-------------------------------------------------------------------------------
+
+{% if total_errores > 0 %}
+Se encontraron {{ total_errores }} errores en total:
+
+| # | Fila | Campo | Error | Valor Recibido |
+|---|------|-------|-------|----------------|
+{% for error in errores_detalle %}
+| {{ loop.index }} | {{ error.fila }} | {{ error.campo }} | {{ error.mensaje }} | {{ error.valor }} |
+{% endfor %}
+
+{% else %}
+**No se encontraron errores.** El archivo está correcto.
+{% endif %}
+
+-------------------------------------------------------------------------------
+
+ANÁLISIS POR FILA
+-------------------------------------------------------------------------------
+
+{% for fila in analisis_filas %}
+┌─────────────────────────────────────────────────┐
+│ FILA #{{ fila.numero }} - {% if fila.valida %}✅ VÁLIDA{% else %}❌ INVÁLIDA{% endif %} │
+├─────────────────────────────────────────────────┤
+│ ID:     {{ fila.id }}                            │
+│ Nombre: {{ fila.nombre }}                        │
+│ Valor:  {{ fila.valor }}                         │
+│ Fecha:  {{ fila.fecha }}                         │
+{% if not fila.valida %}
+│                                                 │
+│ ERRORES:                                         │
+{% for error in fila.errores %}
+│   • {{ error }}                                  │
+{% endfor %}
+{% endif %}
+└─────────────────────────────────────────────────┘
+{% endfor %}
+
+-------------------------------------------------------------------------------
+
+RECOMENDACIONES
+-------------------------------------------------------------------------------
+
+{% if filas_invalidas > 0 %}
+1. Revise las filas marcadas como inválidas
+2. Corrija los errores según el tipo de dato esperado
+3. Asegúrese de que las fechas no sean futuras
+4. Verifique que los valores numéricos sean positivos
+5. Vuelva a subir el archivo corregido para su validación
+{% else %}
+El archivo está listo para su procesamiento final.
+{% endif %}
+
+-------------------------------------------------------------------------------
+
+Firmado Digitalmente por el Sistema de Validación
+{{ fecha_generacion }}
